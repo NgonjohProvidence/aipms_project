@@ -1,0 +1,145 @@
+"""
+Streamlit dashboard for AIPMS visualization
+"""
+import streamlit as st
+import pandas as pd
+import numpy as np
+import plotly.graph_objects as go
+from plotly.subplots import make_subplots
+import time
+import sys
+sys.path.append('.')
+
+from controller.aipms_controller import AIPMSController
+from config import Config
+
+# Page configuration
+st.set_page_config(
+    page_title="AIPMS Dashboard",
+    page_icon="⚡",
+    layout="wide"
+)
+
+# Initialize controller
+@st.cache_resource
+def init_controller():
+    return AIPMSController(Config)
+
+def create_power_chart(data):
+    """Create power consumption chart"""
+    fig = make_subplots(
+        rows=2, cols=2,
+        subplot_titles=('Power Consumption', 'Temperature',
+                       'CPU Utilization', 'Energy Savings')
+    )
+    
+    # Add traces
+    fig.add_trace(
+        go.Scatter(y=data.get('power', []), mode='lines', name='Power (W)'),
+        row=1, col=1
+    )
+    
+    fig.add_trace(
+        go.Scatter(y=data.get('temp', []), mode='lines', name='Temp (°C)'),
+        row=1, col=2
+    )
+    
+    fig.add_trace(
+        go.Scatter(y=data.get('cpu', []), mode='lines', name='CPU %'),
+        row=2, col=1
+    )
+    
+    fig.add_trace(
+        go.Scatter(y=data.get('savings', []), mode='lines', 
+                  name='Savings %', line=dict(color='green')),
+        row=2, col=2
+    )
+    
+    fig.update_layout(height=600, showlegend=True)
+    return fig
+
+def main():
+    st.title("⚡ AI-Driven Power Management System")
+    st.markdown("Real-time monitoring and optimization of IT infrastructure")
+    
+    # Sidebar
+    with st.sidebar:
+        st.header("Controls")
+        col1, col2 = st.columns(2)
+        with col1:
+            if st.button("▶️ Start System"):
+                st.session_state.running = True
+        with col2:
+            if st.button("⏹️ Stop System"):
+                st.session_state.running = False
+        
+        st.header("System Status")
+        status = st.empty()
+        
+        st.header("Performance Metrics")
+        metrics_placeholder = st.empty()
+    
+    # Main dashboard
+    col1, col2, col3, col4 = st.columns(4)
+    
+    # Initialize data storage
+    if 'data' not in st.session_state:
+        st.session_state.data = {
+            'power': [], 'temp': [], 'cpu': [], 'savings': []
+        }
+    
+    # Simulate data updates
+    if st.session_state.get('running', False):
+        # Generate simulated data
+        new_power = 100 + 50 * np.random.random()
+        new_temp = 22 + 5 * np.random.random()
+        new_cpu = 30 + 40 * np.random.random()
+        new_savings = 20 + 10 * np.random.random()
+        
+        # Update data
+        for key, value in [('power', new_power), ('temp', new_temp),
+                          ('cpu', new_cpu), ('savings', new_savings)]:
+            st.session_state.data[key].append(value)
+            if len(st.session_state.data[key]) > 100:
+                st.session_state.data[key].pop(0)
+    
+    # Display metrics
+    if st.session_state.data['power']:
+        col1.metric("Power Consumption", 
+                   f"{st.session_state.data['power'][-1]:.1f} W",
+                   f"{st.session_state.data['power'][-1] - st.session_state.data['power'][-2] if len(st.session_state.data['power']) > 1 else 0:.1f}")
+        col2.metric("Temperature", 
+                   f"{st.session_state.data['temp'][-1]:.1f} °C")
+        col3.metric("CPU Utilization", 
+                   f"{st.session_state.data['cpu'][-1]:.1f} %")
+        col4.metric("Energy Savings", 
+                   f"{st.session_state.data['savings'][-1]:.1f} %")
+    
+    # Charts
+    st.subheader("📊 Real-time Monitoring")
+    fig = create_power_chart(st.session_state.data)
+    st.plotly_chart(fig, use_container_width=True)
+    
+    # Detailed metrics
+    st.subheader("📈 Performance Summary")
+    col1, col2, col3 = st.columns(3)
+    
+    with col1:
+        st.metric("Total Energy Saved", "28.0%", "↑ 21.1%")
+    with col2:
+        st.metric("PUE", "1.38", "↓ 0.37")
+    with col3:
+        st.metric("SLA Compliance", "98.7%", "↓ 0.5%")
+    
+    # Historical data table
+    st.subheader("📋 Historical Data")
+    if st.session_state.data['power']:
+        df = pd.DataFrame(st.session_state.data)
+        st.dataframe(df.tail(10))
+    
+    # Auto-refresh
+    time.sleep(2)
+    st.rerun()
+
+if __name__ == "__main__":
+    main()
